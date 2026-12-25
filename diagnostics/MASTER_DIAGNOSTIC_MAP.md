@@ -373,3 +373,19 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: it does not identify why the hypervisor launched or why it crashed.
 - Next action: stop repeating BCD queries for now. Reconcile the current evidence and choose a distinct read-only source if another check is warranted; do not change BCD, VBS, Credential Guard, Secure Boot, TPM, or BIOS settings experimentally.
 - Evidence: user response in chat on 2026-12-25.
+
+
+### 2026-12-25 — P17 — Hyper-V-Hypervisor startup events around HYPERVISOR_ERROR
+- Why this test was chosen: correlate the previously analyzed 0x20001 HYPERVISOR_ERROR dump with Hyper-V-Hypervisor provider events in the same boot window.
+- Exact command: `Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Hyper-V-Hypervisor'; StartTime=[datetime]'2026-12-25 22:05:00'; EndTime=[datetime]'2026-12-25 22:16:00'} -ErrorAction SilentlyContinue | Select-Object TimeCreated,Id,LevelDisplayName,Message | Format-List`
+- Conditions: event window 2026-12-25 22:05–22:16 local time, covering the recorded 22:15:09 boot and 22:15:19 WER bugcheck record.
+- Exact result supplied by user:
+  - 22:15:09, Event ID 165, Information: hypervisor configured mitigations for CVE-2019-11091, CVE-2018-12126, CVE-2018-12127, CVE-2018-12130; processor not affected=false; processor family not affected=false; microarchitectural buffer flush support=false; buffer flush needed=false.
+  - 22:15:09, Event ID 156, Information: hypervisor configured mitigations for CVE-2018-3646; HyperThreading enabled=true; parent hypervisor applies mitigations=false; mitigations disabled by bcdedit=false; mitigations enabled=true; cache flush needed=false.
+  - 22:15:09, Event ID 129, Information: hypervisor initialized I/O remapping; hardware present=true; hardware enabled=true; Policy=0x0; Enabled features=0x34A; Problems=0x0; Additional information=0x0.
+  - 22:15:09, Event ID 2, Information: hypervisor scheduler type=0x4.
+  - 22:15:09, Event ID 1, Information: Hypervisor successfully started.
+- Interpretation: these events confirm the Microsoft hypervisor successfully initialized in the boot associated with the 22:15:19 HYPERVISOR_ERROR record. Event 129 reports no I/O-remapping problem. Events 156 and 165 are informational mitigation-configuration records, not error reports. Together with WinDbg (0x20001, Arg1=0x11), they support that the hypervisor was active before the crash; they do not identify the cause of the unhandled hypervisor exception.
+- What it does not prove: no evidence here establishes a defective CPU, RAM, SSD, BIOS, specific driver, antivirus conflict, or a mitigation bug. The event IDs and scheduler type alone are not diagnostic of a fault.
+- Next action: do not change VBS, Hyper-V, BCD, Secure Boot, TPM, or BIOS settings based on these informational events. Reassess remaining evidence and select a distinct, non-repeated read-only diagnostic step; do not repeat already completed SMART, CHKDSK, SFC, memory, BCD, DeviceGuard, or minifilter checks.
+- Evidence: exact event output supplied by the user in chat on 2026-12-25; no raw log file committed.
