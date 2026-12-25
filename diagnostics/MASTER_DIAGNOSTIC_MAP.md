@@ -479,3 +479,13 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: no evidence here of SSD, RAM, CPU, hypervisor, BIOS, antivirus, or any specific driver being faulty. `NumRootCauses=0` means the repair tool identified none, not that no underlying cause exists.
 - Next action: do not repeat broad event-log or StartupRepair queries. The previously planned Windows Boot Log status remains unresolved in the map; ask whether Boot log is enabled before deciding whether to collect it. Keep the 21:40 AutoFailover episode separate from the 22:15:19 HYPERVISOR_ERROR until a direct link is found.
 - Evidence: full event property values and XML supplied in chat on 2026-12-25; no raw EVTX committed.
+
+
+### 2026-12-25 — P25 — Windows Boot Log file modification timestamp
+- Why this was checked: determine whether `C:\Windows\ntbtlog.txt` was updated after the previously reviewed startup/recovery episodes, without repeating earlier driver-log analysis.
+- Exact command: `(Get-Item C:\Windows\ntbtlog.txt).LastWriteTime`.
+- Exact result supplied by user: `25 грудня 2026 р. 23:09:06` local time.
+- Interpretation: the file's last-modified timestamp is later than the previously reviewed events around 21:40 and 22:15, so a newer boot-log file version exists. This timestamp alone does not identify which boot attempt wrote the log, whether it contains new entries, or whether it captures the failed phase rather than a subsequent successful boot.
+- What it does not prove: no driver fault or root cause can be inferred from the timestamp alone.
+- Next action: inspect the current `ntbtlog.txt` contents and compare its internal timestamp/sequence with the 23:09 modification time and the recorded boot sequence. Do not repeat earlier SMART, CHKDSK, SFC, RAM, BCD, DeviceGuard, or Hyper-V checks.
+- Evidence: timestamp pasted by user in chat on 2026-12-25; raw log not yet supplied.
