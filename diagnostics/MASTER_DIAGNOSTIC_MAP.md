@@ -457,3 +457,14 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - Causality limits: Kernel-Boot Event 20 is a status summary, not a root-cause diagnosis. mbamchameleon and wesp records occur after the 22:15:19 bugcheck; their temporal order does not support either as the trigger for that already-recorded bugcheck. The volmgr 161/162 pair reports a dump-creation problem followed by successful dump generation; it does not by itself indicate SSD failure. The repeated bugcheck matches the already analyzed dump path/report and should not be counted as a distinct crash dump without file metadata.
 - Next action: inspect the full details/XML of StartupRepair Event 1002 at 21:40:02 and correlate its Activity/Repair identifiers, if present. Keep the existing HYPERVISOR_ERROR analysis separate. Do not repeat SMART, CHKDSK, SFC, RAM, BCD, DeviceGuard, or Hyper-V channel tests.
 - Evidence: exact recent System log excerpt pasted by user in chat on 2026-12-25; raw event log not committed.
+
+
+### 2026-12-25 — P23 — StartupRepair Event ID 1002 full event metadata
+- Why this was checked: follow up on the failed Automatic Repair event at 21:40:02 identified in P22.
+- Exact source: System log, provider `Microsoft-Windows-StartupRepair`, Event ID 1002, RecordId 28187, timestamp 2026-12-25 21:40:02, user-supplied `Format-List *` output.
+- Exact message: `Помилка інструмента автовідновлення.` LevelDisplayName `Information`; ProcessId 8408; ThreadId 8412; UserId `S-1-5-18`.
+- ActivityId and RelatedActivityId are empty. The displayed `Properties` field contains EventProperty objects, but their actual `.Value` contents were not expanded in the supplied output.
+- Interpretation: confirms that Startup Repair reported a failure at 21:40:02, but this metadata output does not expose a failure code, repair stage, or underlying cause. The Information level does not override the event message. Empty Activity IDs provide no correlation identifier here.
+- What it does not prove: no conclusion about SSD, RAM, hypervisor, a particular driver, or the reason the repair failed.
+- Next action: if continuing this branch, inspect only the event's `Properties.Value` values and XML `EventData`; do not repeat the broad System log query. Keep this StartupRepair failure distinct from the later HYPERVISOR_ERROR at 22:15:19 unless new evidence links them.
+- Evidence: event metadata excerpt supplied in chat on 2026-12-25; no raw event log committed.
