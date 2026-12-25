@@ -439,3 +439,21 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: this recurrence alone does not identify the cause or connect it to the previously analyzed HYPERVISOR_ERROR at 22:15:19; do not assume it is the same crash until timestamps / bugcheck records are correlated.
 - Next action: obtain recent System log entries with timestamps automatically rather than asking the user to estimate the time; then select the relevant failed-start window and correlate events. Do not repeat previous SMART, CHKDSK, SFC, memory, BCD, DeviceGuard, or Hyper-V channel checks.
 - Evidence: user confirmation in chat on 2026-12-25; exact recurrence time unknown.
+
+
+### 2026-12-25 — P22 — Recent System log chronology (last four hours)
+- Why: user did not know the approximate time of the recurrence; query retrieved recent System events with timestamps automatically.
+- Exact query: recent four hours from execution; filtered relevant boot, power, event-log, WER, storage, WHEA, StartupRepair, and Service Control Manager providers; newest 100 matching events.
+- Relevant observed sequence:
+  - 21:35:04 Kernel-Power 109: Action Power Action Shutdown Off; 21:35:07 Kernel-General 13: OS shutting down.
+  - 21:39:50 Kernel-Boot 20: last shutdown success true / last boot success false; Kernel-General 12: OS started. At 21:40:02 StartupRepair Event 1002: Automatic Repair tool failure.
+  - 22:14:25 Kernel-Power 109: Action Power Action Reboot; 22:14:27 Kernel-General 13: OS shutting down.
+  - 22:15:09 Kernel-Boot 20 again reports last shutdown success true / last boot success false; Kernel-General 12 records OS start.
+  - 22:15:11 volmgr 161 reports dump file creation failed during dump creation, BugCheckProgress 0x53; volmgr 162 says dump file generation succeeded.
+  - 22:15:19 WER Event 1001 records bugcheck 0x00020001 with args 0x11, 0x3a0570, 0x1005, 0xffffe70000805aa0, dump C:\\WINDOWS\\Minidump\\122526-10343-01.dmp. This is the same dump already analyzed in P15, not evidence of a new distinct dump.
+  - 22:15:23 SCM 7045 records installation of mbamchameleon kernel driver; 22:15:42 SCM 7026 reports wesp failed to load. Both are after the 22:15:19 bugcheck record and cannot explain that already-recorded bugcheck.
+  - EventLog 6013 reports uptime 9 seconds at 21:40:00 and 10 seconds at 22:15:20, consistent with very short sessions before those records.
+- Interpretation: the log confirms a failed-start/recovery episode around 21:39–21:40 (StartupRepair Event 1002) and a separate later boot/crash sequence around 22:15, where the known HYPERVISOR_ERROR bugcheck is recorded. The 22:14:25 transition is explicitly a system-initiated reboot, not a cold-power-on record. The event sequence does not establish whether the 22:15 reboot was the user's recovery attempt or an automatic restart.
+- Causality limits: Kernel-Boot Event 20 is a status summary, not a root-cause diagnosis. mbamchameleon and wesp records occur after the 22:15:19 bugcheck; their temporal order does not support either as the trigger for that already-recorded bugcheck. The volmgr 161/162 pair reports a dump-creation problem followed by successful dump generation; it does not by itself indicate SSD failure. The repeated bugcheck matches the already analyzed dump path/report and should not be counted as a distinct crash dump without file metadata.
+- Next action: inspect the full details/XML of StartupRepair Event 1002 at 21:40:02 and correlate its Activity/Repair identifiers, if present. Keep the existing HYPERVISOR_ERROR analysis separate. Do not repeat SMART, CHKDSK, SFC, RAM, BCD, DeviceGuard, or Hyper-V channel tests.
+- Evidence: exact recent System log excerpt pasted by user in chat on 2026-12-25; raw event log not committed.
