@@ -362,3 +362,14 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - Reconcile with prior facts: optional Hyper-V, VirtualMachinePlatform, and HypervisorPlatform features were previously Disabled; Memory Integrity was reported Off; earlier DeviceGuard output showed VBS status 2 with SecurityServicesConfigured/Running={0}; registry EnableVirtualizationBasedSecurity=1; systeminfo reported a hypervisor detected. These observations are not necessarily contradictory: Windows may launch the hypervisor for platform security even when optional Hyper-V UI features are disabled. Exact active launch policy still needs read-only confirmation.
 - Next action: inspect global BCD hypervisor launch settings read-only with `bcdedit /enum all | findstr /i "hypervisorlaunchtype vsmlaunchtype"`. Do not change BCD, VBS, Credential Guard, Secure Boot, TPM, or BIOS settings. One command only.
 - Evidence: complete user-pasted WinDbg `!analyze -v` output in chat on 2026-12-25; raw dump not committed.
+
+
+### 2026-12-25 — P16 — Global BCD hypervisor launch query returned no matches
+- Why: follow-up to P15's read-only request to inspect explicit global hypervisor/VSM launch settings.
+- Exact command: `bcdedit /enum all | findstr /i "hypervisorlaunchtype vsmlaunchtype"`.
+- Exact result: user reported no output / no matching lines.
+- Related already-completed evidence: the full current loader entry had already been reviewed under P13; neither `hypervisorlaunchtype` nor `vsmlaunchtype` appeared there. Do not ask the user to repeat `bcdedit /enum "{current}"` or the global findstr query.
+- Interpretation: no explicit matching launch-setting entries were returned by this text filter. This does not establish that the hypervisor is disabled; P15 independently confirms that the Microsoft hypervisor was active in the crash session.
+- What it does not prove: it does not identify why the hypervisor launched or why it crashed.
+- Next action: stop repeating BCD queries for now. Reconcile the current evidence and choose a distinct read-only source if another check is warranted; do not change BCD, VBS, Credential Guard, Secure Boot, TPM, or BIOS settings experimentally.
+- Evidence: user response in chat on 2026-12-25.
