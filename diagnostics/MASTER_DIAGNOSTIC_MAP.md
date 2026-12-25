@@ -346,3 +346,19 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: the bugcheck does not by itself prove a defective CPU, RAM, SSD, VBS configuration, VirtualBox, or any particular driver. Event 7026 for wesp occurs after this crash record. Earlier VBoxNetLwf errors alone do not establish causation.
 - Next action: analyze the exact minidump locally with WinDbg (do not upload the raw dump to the public repository). Capture the Bugcheck Analysis output including bugcheck name, arguments, failure bucket, module/image, stack, and any hypervisor-specific fields. Keep personal paths/usernames redacted before sharing.
 - Evidence: full System event output supplied in chat on 2026-12-25; raw dump remains local at C:\\WINDOWS\\Minidump\\122526-10343-01.dmp.
+
+
+### 2026-12-25 — P15 — WinDbg analysis of HYPERVISOR_ERROR dump
+- Why: P14 identified a real bugcheck 0x00020001; analyze exact minidump locally to identify the failing subsystem and avoid guessing from Event Viewer.
+- Dump: `C:\Windows\Minidump\122526-10343-01.dmp`; user ran `!analyze -v` in WinDbg.
+- Exact result:
+  - `HYPERVISOR_ERROR (20001)`; Arg1=0x11 (unhandled exception occurred in hypervisor); Arg2=0x3a0570 (offset in hypervisor module); Arg3=0x1005; Arg4=0xffffe70000805aa0.
+  - `Hypervisor.Flags.AnyHypervisorPresent=1`; `Hypervisor.RootFlags.IsHyperV=1`; `Hypervisor.Flags.VsmAvailable=1`; `Hypervisor.RootFlags.Nested=0`.
+  - Failure bucket: `0x20001_11_3a0570_nt!HvlSkCrashdumpCallbackRoutine`; symbol `nt!HvlSkCrashdumpCallbackRoutine+0x8a`; image `ntkrnlmp.exe`, version 10.0.26100.10248.
+  - Process `System`; stack: `nt!KeBugCheckEx -> nt!HvlSkCrashdumpCallbackRoutine -> nt!KiProcessNMI -> nt!KxNmiInterrupt -> nt!KiNmiInterrupt -> nt!HalProcessorIdle -> nt!PpmIdleDefaultExecute -> nt!PpmIdleExecuteTransition -> nt!PoIdle -> nt!KiIdleLoop`.
+  - Stack pointer NMI; dump is a Kernel Generated Triage Dump; customer crash count 1.
+- Interpretation: the dump confirms the Windows hypervisor encountered an unhandled exception and initiated bugcheck 0x20001. Hypervisor was active in this dump, and VSM was available. The stack shows an NMI/crashdump path while the processor was in its idle loop. This is a diagnostic clue only; it does not prove an idle-state/power fault.
+- Causality limits: `ntkrnlmp.exe` is where the bugcheck is recorded, not an identified root-cause driver. No third-party module is named as culprit. The dump does not establish whether the trigger is a Windows hypervisor defect, firmware/CPU interaction, a driver interaction, or hardware. Do not conclude CPU/RAM failure from this alone.
+- Reconcile with prior facts: optional Hyper-V, VirtualMachinePlatform, and HypervisorPlatform features were previously Disabled; Memory Integrity was reported Off; earlier DeviceGuard output showed VBS status 2 with SecurityServicesConfigured/Running={0}; registry EnableVirtualizationBasedSecurity=1; systeminfo reported a hypervisor detected. These observations are not necessarily contradictory: Windows may launch the hypervisor for platform security even when optional Hyper-V UI features are disabled. Exact active launch policy still needs read-only confirmation.
+- Next action: inspect global BCD hypervisor launch settings read-only with `bcdedit /enum all | findstr /i "hypervisorlaunchtype vsmlaunchtype"`. Do not change BCD, VBS, Credential Guard, Secure Boot, TPM, or BIOS settings. One command only.
+- Evidence: complete user-pasted WinDbg `!analyze -v` output in chat on 2026-12-25; raw dump not committed.
