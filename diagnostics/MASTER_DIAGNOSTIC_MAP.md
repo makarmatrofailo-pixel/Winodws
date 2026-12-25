@@ -468,3 +468,14 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: no conclusion about SSD, RAM, hypervisor, a particular driver, or the reason the repair failed.
 - Next action: if continuing this branch, inspect only the event's `Properties.Value` values and XML `EventData`; do not repeat the broad System log query. Keep this StartupRepair failure distinct from the later HYPERVISOR_ERROR at 22:15:19 unless new evidence links them.
 - Evidence: event metadata excerpt supplied in chat on 2026-12-25; no raw event log committed.
+
+
+### 2026-12-25 — P24 — StartupRepair Event 1002 EventData values and XML
+- Why this was checked: expand the previously inspected Event ID 1002 properties to determine whether Startup Repair exposed a failure code or root cause.
+- Exact source: System log, `Microsoft-Windows-StartupRepair`, Event ID 1002, RecordId 28187, XML timestamp `2026-12-25T19:40:02.1551529Z` (21:40:02 local, UTC+2).
+- EventData values in order: StartTime `2026-12-25 21:37:53`; EndTime `2026-12-25 21:39:30`; NumAttempts `1`; NumRootCauses `0`; LaunchType `AutoFailover`.
+- XML confirms SrtSummary StartTime `2026-12-25T19:37:53.7185981Z`, EndTime `2026-12-25T19:39:30.3243052Z`, NumAttempts 1, NumRootCauses 0, LaunchType AutoFailover.
+- Interpretation: Automatic Startup Repair ran for about 1 minute 37 seconds after the unsuccessful boot path, in AutoFailover mode, and reported zero identified root causes. This explains why the repair screen could not name a cause; it does not diagnose the initiating failure.
+- What it does not prove: no evidence here of SSD, RAM, CPU, hypervisor, BIOS, antivirus, or any specific driver being faulty. `NumRootCauses=0` means the repair tool identified none, not that no underlying cause exists.
+- Next action: do not repeat broad event-log or StartupRepair queries. The previously planned Windows Boot Log status remains unresolved in the map; ask whether Boot log is enabled before deciding whether to collect it. Keep the 21:40 AutoFailover episode separate from the 22:15:19 HYPERVISOR_ERROR until a direct link is found.
+- Evidence: full event property values and XML supplied in chat on 2026-12-25; no raw EVTX committed.
