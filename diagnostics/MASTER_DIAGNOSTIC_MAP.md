@@ -204,3 +204,17 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: this single log does not show what happened during the failed boot unless it was captured from that exact attempt; it does not rule out intermittent hardware, firmware, driver, or power-state issues.
 - Next action: ask whether the timestamped log came from the failed first cold boot or from the successful boot after Automatic Repair. Then collect a second log only if needed, ensuring its boot condition is clearly recorded; correlate exact failed and successful boot timestamps with System event logs.
 - Evidence: text excerpt supplied in chat on 2026-12-25; raw file not committed.
+
+
+### 2026-12-25 — P01 — Boot Log after failed cold-start sequence
+- Log timestamp: 2026-12-25 21:39:50.500.
+- User confirmed capture sequence: full shutdown; power-on; automatic restart after Acer logo / brief Windows spinner; Automatic Repair; user selected Continue to Windows 11; Windows then started; log copied after successful entry.
+- This is therefore a log from the successful Windows boot following a failed cold-start attempt, not a direct trace of the failed attempt itself.
+- Compared with the earlier successful ordinary-restart log (timestamp 2026-12-25 21:12:46.500), the visible driver-load sequence is substantially similar.
+- Storage stack loads in this log: `stornvme.sys`, `storport.sys`, `disk.sys`, `CLASSPNP.SYS`, `Ntfs.sys`.
+- Graphics stack: `dxgkrnl.sys` appears both LOADED and NOT_LOADED; NVIDIA `nvlddmkm.sys` and AMD `amdkmdag.sys` are LOADED.
+- Other NOT_LOADED entries include `CAD.sys`, `amdfendr.sys`, `WdFilter.sys`, and repeated `NDProxy.sys` in the earlier log. Do not infer fault from these entries alone.
+- Interpretation: comparison does not identify a unique failing driver or root cause. The log is still not a trace of the failed boot phase; it describes the subsequent successful boot after recovery.
+- P01 status: collected two contextual logs (ordinary restart success; successful boot after failed cold-start/recovery sequence). No culprit identified.
+- Next: proceed to P02, correlate Windows System event log entries around the exact cold-start failure and subsequent successful boot. Record provider, Event ID, timestamp, and full message for Kernel-Boot, Kernel-General, Kernel-Power, EventLog, BugCheck, volmgr, Disk, stornvme, Ntfs, WHEA-Logger, and StartupRepair. Kernel-Power 41 alone is not root-cause evidence.
+- Evidence: user-supplied log excerpts and explicit confirmation in chat on 2026-12-25; raw files not committed.
