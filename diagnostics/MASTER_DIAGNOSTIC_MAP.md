@@ -429,3 +429,13 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: the empty result does not identify or rule out the cause of HYPERVISOR_ERROR.
 - Next action: stop querying additional Hyper-V channels for this incident window; do not enable Analytic logging. Reassess the existing map and, if continuing, return to the previously planned Windows Boot Log status check rather than repeat storage, RAM, BCD, DeviceGuard, or hypervisor-channel tests.
 - Evidence: user response in chat on 2026-12-25 ("пусто").
+
+
+### 2026-12-25 — P21 — Recurrence of cold-start restart (time not known)
+- Why this entry was added: user confirmed that the startup/restart problem happened again after the previous diagnostic exchange.
+- Conditions: user confirms recurrence, but does not know the exact local time; whether it was a full cold start and the exact sequence for this occurrence have not yet been independently timestamped.
+- Exact result: user stated “повторилась” and then “я не знаю” when asked for the approximate time.
+- Interpretation: the issue remains reproducible by user report. No new event-log or dump evidence is available for this specific recurrence yet.
+- What it does not prove: this recurrence alone does not identify the cause or connect it to the previously analyzed HYPERVISOR_ERROR at 22:15:19; do not assume it is the same crash until timestamps / bugcheck records are correlated.
+- Next action: obtain recent System log entries with timestamps automatically rather than asking the user to estimate the time; then select the relevant failed-start window and correlate events. Do not repeat previous SMART, CHKDSK, SFC, memory, BCD, DeviceGuard, or Hyper-V channel checks.
+- Evidence: user confirmation in chat on 2026-12-25; exact recurrence time unknown.
