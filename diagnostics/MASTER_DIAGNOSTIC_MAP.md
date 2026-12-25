@@ -418,3 +418,14 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: these events do not identify the trigger for HYPERVISOR_ERROR, and do not establish a RAM, CPU, firmware, or driver fault.
 - Next action: inspect the registered Hyper-V-Hypervisor-Operational channel in the same narrow time window, read-only. Do not enable Analytic logging or alter hypervisor/security settings.
 - Evidence: exact Admin-channel event output pasted by user in chat on 2026-12-25.
+
+
+### 2026-12-25 — P20 — Hyper-V-Hypervisor Operational channel around HYPERVISOR_ERROR
+- Why this test was chosen: follow P19's Admin-channel inspection plan and check the provider's Operational channel in the same boot/crash window.
+- Exact command: `Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Hyper-V-Hypervisor-Operational'; StartTime=[datetime]'2026-12-25 22:05:00'; EndTime=[datetime]'2026-12-25 22:16:00'} -ErrorAction SilentlyContinue | Select-Object TimeCreated,Id,LevelDisplayName,Message | Format-List`
+- Conditions: local event window 2026-12-25 22:05–22:16, covering the 22:15:09 hypervisor startup and 22:15:19 WER bugcheck.
+- Exact result supplied by user: no output; channel returned no matching events in the requested interval.
+- Interpretation: this channel adds no diagnostic event evidence for the selected interval. This does not establish that the channel is disabled, malfunctioning, or that the hypervisor was inactive; P17's System events independently record successful hypervisor startup.
+- What it does not prove: the empty result does not identify or rule out the cause of HYPERVISOR_ERROR.
+- Next action: stop querying additional Hyper-V channels for this incident window; do not enable Analytic logging. Reassess the existing map and, if continuing, return to the previously planned Windows Boot Log status check rather than repeat storage, RAM, BCD, DeviceGuard, or hypervisor-channel tests.
+- Evidence: user response in chat on 2026-12-25 ("пусто").
