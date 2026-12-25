@@ -218,3 +218,66 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - P01 status: collected two contextual logs (ordinary restart success; successful boot after failed cold-start/recovery sequence). No culprit identified.
 - Next: proceed to P02, correlate Windows System event log entries around the exact cold-start failure and subsequent successful boot. Record provider, Event ID, timestamp, and full message for Kernel-Boot, Kernel-General, Kernel-Power, EventLog, BugCheck, volmgr, Disk, stornvme, Ntfs, WHEA-Logger, and StartupRepair. Kernel-Power 41 alone is not root-cause evidence.
 - Evidence: user-supplied log excerpts and explicit confirmation in chat on 2026-12-25; raw files not committed.
+
+
+### 2026-12-25 — P06 — VirtualBox network filter investigation and uninstall
+- Why this test was chosen: numerous VirtualBox-related System log errors were observed during investigation of the startup/restart issue.
+- Event source: provider `VBoxNetLwf`, Event ID 12, Level 2; message: "The driver detected an internal driver error on \\Device\\VBoxNetLwf."
+- Count: user supplied a query result of 118 such errors.
+- Timing: errors were present around the startup investigation, but also occurred during ordinary Windows uptime (examples reported at local 22:03:37, 22:03:53, 22:05:10, and 22:07:48). Therefore, they are not exclusive to the failed boot.
+- Driver details before uninstall: `VBoxNetLwf.sys`, version 7.2.22.175245, path `C:\\WINDOWS\\system32\\DRIVERS\\VBoxNetLwf.sys`, Oracle signature reported Valid, service state Running, StartMode System.
+- Network binding query showed Oracle_VBoxNetLwf enabled on Ethernet, Ethernet 3, Wi-Fi 2, Radmin VPN, and Ethernet 2.
+- User did not need VirtualBox and removed it using the standard application uninstall process; no manual deletion of driver files was advised.
+- After uninstall/reboot, the VBoxNetLwf, VBoxSup, and VBoxUSBMon drivers were no longer listed by the system-driver query. One remnant remained: `VBoxNetAdp`, Manual / Stopped, path `C:\\WINDOWS\\system32\\DRIVERS\\VBoxNetAdp6.sys`; file existence was True.
+- Interpretation: a third-party VirtualBox network filter had a substantial number of internal driver errors and was bound to multiple network adapters. Removal was reasonable because VirtualBox was not needed. This establishes a driver issue in the VirtualBox networking component, but **does not prove it caused the cold-boot restart or the later hypervisor bugcheck**.
+- What it does not prove: no before/after controlled repeatability test has established causation; the remaining stopped manual VBoxNetAdp driver is not shown to be active or faulty.
+- Next action: do not manually delete the remaining adapter driver. Continue diagnosis using current post-uninstall state; only investigate the remnant if later evidence specifically implicates it.
+- Evidence: user-provided Event Viewer XML, PowerShell driver/service/binding outputs, and post-uninstall checks in chat on 2026-12-25. Raw logs not committed.
+
+### 2026-12-25 — P07 — New HYPERVISOR_ERROR dump analysis
+- Dump: `C:\\Windows\\Minidump\\122526-10343-01.dmp`; LastWriteTime reported 2026-12-25 22:15:16; size 920,592 bytes.
+- Bugcheck: `HYPERVISOR_ERROR (0x20001)`.
+- Arg1: `0x11` — WinDbg describes this as an unhandled exception in the hypervisor. Arg2 `0x3a0570`; Arg3 `0x1005`; Arg4 `ffffe70000805aa0`.
+- Failure bucket: `0x20001_11_3a0570_nt!HvlSkCrashdumpCallbackRoutine`.
+- WinDbg hypervisor indicators: `Hypervisor.Flags.AnyHypervisorPresent = 1`; `Hypervisor.RootFlags.IsHyperV = 1`; `Hypervisor.RootFlags.VsmAvailable = 1`.
+- Process: `System`. Image/module shown: `ntkrnlmp.exe` / `nt`; this is the kernel crash path and does not prove the Windows kernel binary itself is defective.
+- Relevant stack: `nt!KeBugCheckEx` → `nt!HvlSkCrashdumpCallbackRoutine` → `nt!KiProcessNMI` → `nt!KxNmiInterrupt` → `nt!KiNmiInterrupt` → `nt!HalProcessorIdle` → `nt!PpmIdleDefaultExecute` → `nt!PpmIdleExecuteTransition` → `nt!PoIdle` → `nt!KiIdleLoop`.
+- Interpretation: Microsoft Hyper-V hypervisor was active in the crashed Windows session, and an unhandled hypervisor exception was reported in an NMI / processor-idle-transition context. The dump does not identify the initiating driver, device, firmware component, antivirus, or hardware component.
+- Dump type: Kernel Generated Triage Dump; limited detail. `!sysinfo cpuinfo` could not obtain required interfaces; this is a limitation of available dump data, not a separate Windows error. `!irql` reported processor 0x5 at IRQL 15 (HIGH_LEVEL), consistent with the NMI context but not proof of a hardware fault. `!cpuinfo` identified AuthenticAMD, family/model/stepping 25/68/1; this is not a microcode version.
+- `!blackboxntfs`: 0 Slow I/O Timeout Records and 0 Oplock Break Timeout Records.
+- No VirtualBox driver is named in the new dump stack. Do not assume the VirtualBox uninstall caused or fixed this new bugcheck.
+- What it does not prove: it does not establish a CPU, BIOS, RAM, antivirus, or specific driver defect; it does not establish that VBS itself is the root cause.
+- Next action: inspect active third-party kernel/filter drivers without disabling them. First targeted command is `fltmc filters` in an elevated terminal; record the full output. A minifilter listing can reveal some antivirus/security filters, but absence of a product there does not exclude all its kernel components.
+- Evidence: WinDbg `!analyze -v`, `!blackboxntfs`, `!irql`, and `!cpuinfo` output supplied in chat on 2026-12-25. Raw dump not committed.
+
+### 2026-12-25 — P08 — Hypervisor / VBS configuration cross-check
+- Windows Optional Features query reported the following as Disabled: `VirtualMachinePlatform`, `HypervisorPlatform`, `Microsoft-Hyper-V-All`, `Microsoft-Hyper-V`, `Microsoft-Hyper-V-Tools-All`, `Microsoft-Hyper-V-Management-PowerShell`, `Microsoft-Hyper-V-Hypervisor`, `Microsoft-Hyper-V-Services`, `Microsoft-Hyper-V-Management-Clients`, `HyperV-KernelInt-VirtualDevice`, and `HyperV-Guest-KernelInt`.
+- This does not conflict with the dump showing the Microsoft hypervisor active: Windows can launch the hypervisor for virtualization-based security even when the user-facing Hyper-V / VM platform optional features are disabled.
+- Registry query output showed `EnableVirtualizationBasedSecurity = 1`; `RequirePlatformSecurityFeatures` had no displayed value. Record this as a VBS enable-policy setting, not proof that a particular VBS service was successfully running or that it caused the crash.
+- A subsequent query of the CredentialGuard scenario registry path produced no displayed output. Treat this only as "no value was returned by that query"; do not infer a definitive Credential Guard state without a more explicit query.
+- Earlier `Win32_DeviceGuard` result remains: `VirtualizationBasedSecurityStatus = 2`; `SecurityServicesConfigured = {0}`; `SecurityServicesRunning = {0}`; `SecurityFeaturesEnabled = {0}`; `VirtualMachineIsolation = False`; `CodeIntegrityPolicyEnforcementStatus = 2`. Preserve the apparent configuration/status nuance rather than forcing a simplified conclusion.
+- Kernel-Boot Event ID 153 at local ~21:39:50: Level 4 Information, Status 0, EnableDisableReason 100, VsmPolicy 515. Hyper-V-Hypervisor Event ID 129 at ~21:39:50.760: Level 4 Information, HardwarePresent True, HardwareEnabled True, Policy 0, EnabledFeatures 0x34a, Problems 0, AdditionalInfo 0. These entries do not show an obvious hypervisor startup error.
+- Kernel-Boot Event ID 124, Phase 6, status `0xC0000022` (STATUS_ACCESS_DENIED) during a VBS policy check was reported earlier. It remains a separate observation, not a proven cause.
+- BIOS/CPU identification: Insyde V1.52, release date 2026-08-04; CPU AMD Ryzen 5 7535HS; CIM Revision 17409 (0x4401) is not a reliable microcode revision.
+- Interpretation: the hypervisor is active in the crash session despite disabled optional Hyper-V features; VBS policy is enabled in registry. This makes the VBS/hypervisor path a relevant investigation area, but not a confirmed root cause.
+- Safety rule: do not toggle VBS, Credential Guard, Secure Boot, TPM, BIOS settings, or BCD hypervisor options experimentally. First collect the non-destructive filter-driver inventory and correlate any further crash evidence.
+- Evidence: user-supplied PowerShell, WinDbg, and Event Viewer results in chat on 2026-12-25.
+
+### 2026-12-25 — P09 — Third-party minifilter inventory (pending)
+- Proposed command: `fltmc filters` from an elevated PowerShell / Terminal.
+- Purpose: inventory registered filesystem minifilters and identify any non-Microsoft security/antivirus filter drivers for further review.
+- Status: **not yet run / no output received**.
+- Limitation: `fltmc filters` does not enumerate every possible kernel-mode antivirus component. An absent antivirus minifilter does not rule out other kernel drivers.
+- Do not disable or remove any listed filter based on its name alone. Review vendor, altitude, and service mapping first.
+
+### 2026-12-25 — P10 — Credential Guard registry query (inconclusive)
+- Command queried `HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\CredentialGuard` and selected `Enabled`.
+- User reported that the command produced no output.
+- Interpretation: no value was returned by that query; this may mean the key/value is absent or not populated. It is not a definitive determination that Credential Guard is enabled or disabled.
+- Next action: no need to repeat this exact query now. Continue with the pending minifilter inventory.
+
+### 2026-12-25 — P11 — Re-query Win32_DeviceGuard (pending)
+- Proposed command:
+  `Get-CimInstance -ClassName Win32_DeviceGuard | Format-List VirtualizationBasedSecurityStatus,SecurityServicesConfigured,SecurityServicesRunning`
+- Status: assistant requested the command after the Credential Guard query returned no output; user has not yet supplied its result.
+- Do not mark this check complete until the exact output is received.
