@@ -315,3 +315,13 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - P01 and P02 were completed to the extent documented in their dated entries; neither log directly captured the failed boot phase or identified a culprit.
 - Workflow rule: reread this full master map and relevant Graphify recall before proposing any new test. Do not ask the user to repeat completed checks. Append new tests with exact output, limitations, and causality caveats. One command per turn, preferably read-only.
 - Current root cause remains unconfirmed.
+
+
+### 2026-12-25 — P02 — Confirmation that cold-start failure persists
+- Why this entry was added: user confirmed that the laptop still restarts during startup after a full shutdown.
+- Exact result: symptom persists; user answered “да” to whether the laptop again restarted on power-on after full shutdown.
+- Conditions/time: exact date and time of this latest occurrence, AC/battery state, and whether Automatic Repair appeared were not supplied in this turn.
+- Interpretation: P02 remains the next planned diagnostic step. No new causal evidence was supplied; do not infer that wesp, FltMgr, VBS, or a particular driver caused the restart.
+- What it does not prove: persistence alone does not identify software, firmware, power, or hardware cause.
+- Next action: obtain the approximate timestamp of the latest failed cold start, then collect System event records around that failed attempt and the subsequent successful recovery boot. Do not repeat completed SSD, RAM, SFC, Boot Log, or wesp integrity checks.
+- Evidence: user confirmation in chat on 2026-12-25.
