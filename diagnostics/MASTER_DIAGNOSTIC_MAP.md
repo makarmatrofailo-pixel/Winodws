@@ -1,0 +1,193 @@
+# Master diagnostic map — Windows 11 startup/restart issue
+
+> Purpose: this is the canonical, cumulative case record. Read this file before recommending another test, changing BIOS/Windows settings, reinstalling Windows, or replacing hardware. Update it after every new test. Never silently overwrite an earlier result: add a dated entry to the history.
+
+## 0. Case status at a glance
+
+- Status: **unresolved; no confirmed root cause**.
+- Current best description: intermittent restart during early Windows startup after a cold power-on. The Windows spinner appears briefly after the Acer logo, then the laptop restarts. Automatic Repair appears on the following attempt; choosing Continue to Windows 11 usually boots successfully.
+- A normal restart initiated from inside Windows usually succeeds.
+- The issue persisted after a clean Windows reinstall (user reports deleting the SSD partitions during reinstall).
+- The issue began before Chris Titus Tech / WinUtil tweaks. Do not attribute it to those tweaks without evidence.
+- Existing tests are reassuring for SSD health, file-system consistency, protected Windows files, and a one-time memory diagnostic. They do **not** prove every hardware component is fault-free.
+- **Do not recommend replacing the SSD or RAM based on current evidence.** No bad sectors, SMART media errors, or memory bad pages have been reported.
+- Next planned collection: enable Windows Boot Log and capture `C:\Windows\ntbtlog.txt` after an affected startup. This has not yet been confirmed completed.
+
+## 1. Device and environment
+
+| Item | Recorded value |
+|---|---|
+| Laptop | Acer Nitro V15, model family ANV15-41 |
+| CPU | AMD Ryzen 5 7535HS |
+| GPU | NVIDIA GeForce RTX 3050 |
+| RAM | 16 GB |
+| SSD | HFS512GEJ9X110N, 512 GB NVMe |
+| OS | Windows 11 Pro, build 26300 (reported) |
+| BIOS | Insyde V1.52 (reported) |
+
+Do not infer the exact RAM module configuration, SSD firmware, or BIOS options unless the user supplies them.
+
+## 2. Symptom timeline and reproducibility
+
+### Reproduced / user-observed pattern
+1. Laptop is powered on after being fully shut down.
+2. Acer logo appears.
+3. Windows loading spinner moves for about one second.
+4. Laptop restarts automatically.
+5. On the next attempt, Windows shows “Preparing Automatic Repair” / recovery.
+6. Selecting “Continue to Windows 11” usually allows Windows to start.
+7. Restarting normally from within Windows usually works.
+
+### Additional user observations
+- It may happen on its own or after Windows updates.
+- It is not limited to the period after WinUtil; it predates those tweaks.
+- It remained after a clean Windows reinstall.
+- The user has seen recovery options including Startup Repair, Uninstall Updates, Startup Settings, UEFI Firmware Settings, Command Prompt, and System Restore.
+- Fast Startup checkbox was not available; Windows displayed that hibernation was unavailable. Do not assume Fast Startup is enabled.
+
+### Important distinction
+Cold-start failure vs successful warm restart is a useful clue, not a diagnosis. It can involve different startup paths, device initialization, firmware/UEFI, drivers, or intermittent hardware behavior. Do not jump from this pattern to a specific failed component.
+
+## 3. Completed checks — exact recorded results
+
+| ID | Check | Recorded result | What it supports | What it does NOT prove |
+|---|---|---|---|---|
+| C01 | CrystalDiskInfo 9.9.5, 2026-12-25 | Health 99%; Percentage Used 1%; Critical Warning 0; Available Spare 100; Media/Data Integrity Errors 0; Error Information Log Entries 0; temperature 35 °C; Unsafe Shutdowns 39; power-on hours 2864; power-on count 849 | SMART report does not currently indicate media failure or exhausted SSD life | Cannot rule out every intermittent controller, firmware, connection, or power issue |
+| C02 | Get-PhysicalDisk | HFS512GEJ9X110N; HealthStatus Healthy; OperationalStatus OK | Windows storage health status is normal | Not a full hardware diagnostic |
+| C03 | chkdsk C: /scan | Windows scanned the file system and found no problems; 0 KB in bad sectors | No file-system errors / bad sectors reported by this scan | Does not test all SSD electronics or intermittent faults |
+| C04 | Windows Memory Diagnostic | Pass; TestDuration 1129 seconds (~18.8 min); TestCount 12; NumBadPages 0; T1–T16 each NumBadPages 0 | No bad memory pages were reported in this run | A single pass cannot exclude every intermittent RAM, memory-controller, or timing issue |
+| C05 | sfc /scannow | “Windows Resource Protection did not find any integrity violations.” | Protected Windows system files passed SFC | Does not rule out all driver, boot, firmware, or configuration problems |
+| C06 | WHEA-Logger review | No WHEA-Logger events found in the checked logs | No WHEA hardware error was captured in that review | Absence of WHEA events is not proof that hardware is perfect |
+| C07 | DISM /Online /Cleanup-Image /RestoreHealth | Started; user reported it was taking a long time after 60%; final completion/result not recorded in the available notes | A repair attempt was made | Treat as **incomplete/unknown** until the final command output is supplied |
+| C08 | Clean Windows reinstall | User reports issue persisted after reinstall with SSD partitions deleted | Makes a simple damaged Windows installation less likely | Does not exclude firmware, driver reinstallation, hardware, or update-related causes |
+| C09 | Startup Repair history | Event ID 1001 entries reported: 2026-12-15 08:56:39; 2026-12-14 20:25:25; 2026-12-12 17:39:25; 2026-12-12 14:14:23. Message: automatic repair tool successfully completed repair | Recovery/repair has run on multiple occasions | Does not identify the original trigger or prove repair fixed the underlying issue |
+| C10 | BCD / Windows loader inspection | Windows loader: partition=C:, path \WINDOWS\system32\winload.efi, systemroot \WINDOWS, recovery enabled YES. Boot manager: partition=\Device\HarddiskVolume1, path \EFI\Microsoft\Boot\bootmgfw.efi, timeout 30 | Recorded boot entries point to expected Windows EFI loader paths | Does not validate all EFI files, firmware boot order, or hardware |
+| C11 | DISM/SFC context | SFC found no integrity violations after earlier troubleshooting | No SFC-detectable protected-file corruption | Do not conflate SFC result with a completed DISM repair |
+
+## 4. Crash dump analysis
+
+Raw .dmp files are not stored in this public repository. The following are summarized findings from WinDbg output supplied by the user.
+
+### D01 — 1207xx dump: CRITICAL_PROCESS_DIED (0xEF)
+- Reported process: `svchost.exe`.
+- Faulting module was not identified (`0000000000000000`).
+- No specific faulty driver was established.
+- `!blackboxntfs`: 0 Slow I/O Timeout Records; 0 Oplock Break Timeout Records.
+- `!blackboxpnp`: PnpProblemCode 24 for `STORAGE\\VolumeSnapshot\\HarddiskVolumeSnapshot1`, a Volume Snapshot device. This is **not** evidence by itself that the physical SSD is defective.
+- `!blackboxbsd`: Last boot succeeded TRUE; Last boot shutdown FALSE; User shutdown in progress TRUE; Boot attempt count 2; last reported abnormal shutdown boot id 351.
+- `!blackboxwinlogon`: ThreadName `ExitWindowsEx`, IsOperationPending 1.
+- Interpretation: the dump does not identify a root cause. Do not label this an SSD failure from the VolumeSnapshot entry.
+
+### D02 — 1130xx dump: PAGE_FAULT_IN_NONPAGED_AREA (0x50)
+- Reported process: `dwm.exe`.
+- Failure bucket: `AV_dxgkrnl!VIDPNSOURCEINFO::Initialize`.
+- Module: `dxgkrnl.sys`; symbol: `dxgkrnl!VIDPNSOURCEINFO::Initialize+126`.
+- Exception: `0xc0000005`.
+- Stack passed through the Windows graphics subsystem.
+- NVIDIA kernel driver `nvlddmkm.sys` was loaded; recorded timestamp Mon Oct 19 13:07:26 2026.
+- Interpretation: graphics stack / display initialization is a reasonable investigation area. This does **not** prove the NVIDIA driver or GPU is defective.
+- Keep this dump separate from D01: they are different bugchecks and no shared cause has been proven.
+
+### Dump handling rules
+- Never upload raw dumps to this public GitHub repository.
+- Do not publish unredacted WinDbg output if it contains usernames, paths, device identifiers, or memory contents.
+- Preserve exact bugcheck codes, process, module, failure bucket, and timestamp when adding a new dump summary.
+
+## 5. Boot, virtualization, and security configuration observations
+
+### VBS / hypervisor observations
+- `systeminfo` reported VBS Running and a hypervisor detected.
+- `Get-WindowsOptionalFeature` showed Hyper-V, VirtualMachinePlatform, and HypervisorPlatform components as Disabled.
+- Memory Integrity was reported Off.
+- `Win32_DeviceGuard` output:
+  - CodeIntegrityPolicyEnforcementStatus = 2
+  - SecurityFeaturesEnabled = {0}
+  - SecurityServicesConfigured = {0}
+  - SecurityServicesRunning = {0}
+  - VirtualizationBasedSecurityStatus = 2
+  - VirtualMachineIsolation = False
+- Kernel-Boot Event ID 124: Phase 6, status `0xC0000022` (STATUS_ACCESS_DENIED) during a VBS policy check.
+- Interpretation: this is a recorded security/boot-policy observation, not a proven cause of the restart and not proof of RAM/SSD failure. Do not toggle VBS, Secure Boot, TPM, or BIOS security settings merely to experiment.
+
+## 6. Previous repair / configuration actions
+
+- Chris Titus Tech / WinUtil was used at some point, but the boot problem reportedly began before it.
+- A restore point was created before running WinUtil cleanup/tweaks.
+- OneDrive was reported removed.
+- Windows was clean-installed later; issue persisted.
+- DISM RestoreHealth was run; final result not captured.
+- SFC /scannow completed with no integrity violations.
+- Do not assume a particular WinUtil switch was changed unless the user supplies the exact selection/export.
+- Do not recommend another reinstall as the next step without a specific reason and a backup plan.
+
+## 7. Pending checks — do not mark complete until evidence arrives
+
+### P01 — Windows Boot Log (next planned step)
+1. Press Win+R, enter `msconfig`.
+2. Open the Boot tab.
+3. Enable **Boot log** (do not change other boot options).
+4. Apply and restart normally; wait for the startup behavior to occur.
+5. After Windows starts, copy `C:\Windows\ntbtlog.txt` contents or attach the file.
+6. Record the timestamp and whether that boot had the failure.
+7. Interpret the complete sequence and compare with a successful boot if possible.
+8. A line saying “Did not load driver” is not automatically a fault; many drivers are intentionally skipped or not applicable.
+
+### P02 — Correlate event logs with one failed and one successful boot
+Collect only relevant entries around the exact times:
+- Event Viewer → Windows Logs → System.
+- Kernel-Boot, Kernel-General, Kernel-Power, EventLog, WHEA-Logger, Disk, stornvme, Ntfs, volmgr, BugCheck, Service Control Manager, StartupRepair.
+- Include event ID, provider, timestamp, full message, and XML details only when relevant.
+- Distinguish the unexpected restart from the later successful recovery boot.
+- Do not infer a component failure from Kernel-Power 41 alone; it commonly records an unclean shutdown after the fact.
+
+### P03 — DISM final result
+If the prior command did not finish, capture its final output first. Do not rerun it just because the progress appeared slow. If it completed, record exact exit/result text and timestamp.
+
+### P04 — Compare cold start and warm restart systematically
+Record a small table with date/time, shutdown type (full shutdown / restart), AC adapter connected or not, whether the first attempt restarted, whether Automatic Repair appeared, and whether Continue to Windows succeeded. Avoid changing multiple settings between attempts.
+
+### P05 — Graphics path investigation (only after collecting boot evidence)
+Because one dump involved `dxgkrnl.sys` / DWM, consider a controlled graphics-driver investigation if later evidence supports it. Change one variable at a time and record driver version, install type, date, and outcome. Do not use third-party driver cleaners or BIOS flashing as an initial experiment.
+
+## 8. Diagnostic decision rules
+
+1. **No component replacement based only on symptoms.** Require repeatable evidence or a qualified hardware diagnostic.
+2. SSD currently has reassuring SMART and Windows health results; do not recommend replacement on the present record.
+3. RAM diagnostic passed with zero bad pages; do not recommend replacement on the present record.
+4. A clean reinstall did not resolve the issue, so repeating it is low-value without new evidence.
+5. Different dump bugchecks must not be collapsed into one assumed cause.
+6. A loaded driver in a dump is not automatically the culprit.
+7. “Did not load driver” in ntbtlog is not automatically an error.
+8. Kernel-Power 41 is evidence of an unclean shutdown, not a root-cause diagnosis by itself.
+9. A single successful boot does not establish that the issue is fixed. Track repeated cold starts and normal restarts separately.
+10. Before any risky change (BIOS update, firmware change, boot configuration change, Secure Boot/TPM/VBS change), explain the risk, confirm power stability and backup status, and change only one thing at a time.
+
+## 9. Required format for every future test entry
+
+Append a new entry; do not replace old entries.
+
+```text
+### YYYY-MM-DD — TEST-ID — Test name
+- Why this test was chosen:
+- Exact command / UI path:
+- Conditions: cold start or restart; AC/battery; recent update/driver change:
+- Exact result/output:
+- Interpretation:
+- What it does not prove:
+- Next action:
+- Evidence filename or safe excerpt:
+```
+
+## 10. Current next action
+
+**Ask whether Windows Boot Log has already been enabled.** If not, do P01 only. Do not repeat SSD SMART, CHKDSK, SFC, or Windows Memory Diagnostic unless new evidence gives a specific reason. When the user provides ntbtlog.txt, inspect it and append the findings here before proposing the next test.
+
+## 11. Privacy and repository safety
+
+This repository is public. Store only redacted summaries. Never commit:
+- BitLocker recovery keys, passwords, API keys, tokens, cookies;
+- serial numbers or unnecessary unique device identifiers;
+- raw memory dumps;
+- full logs containing personal usernames, paths, account details, or unrelated system information.
+
+When uncertain, keep the raw artifact local and publish only the minimal redacted excerpt needed for diagnosis.
