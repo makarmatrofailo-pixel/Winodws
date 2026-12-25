@@ -21,7 +21,8 @@ Do not add serial numbers, account identifiers, recovery keys, passwords, or unr
 
 ## Repository layout
 
-- [diagnostics](diagnostics/README.md) — test results and current findings
+- [Master diagnostic map](diagnostics/MASTER_DIAGNOSTIC_MAP.md) — canonical case history, every check, results, interpretations, pending steps, and rules for future updates
+- [diagnostics](diagnostics/README.md) — concise test results and current findings
 - [crash-dumps](crash-dumps/README.md) — notes about crash dump analysis (not raw dumps)
 - [logs](logs/README.md) — instructions and notes for collected Windows logs
 
