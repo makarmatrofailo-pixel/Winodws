@@ -191,3 +191,16 @@ This repository is public. Store only redacted summaries. Never commit:
 - full logs containing personal usernames, paths, account details, or unrelated system information.
 
 When uncertain, keep the raw artifact local and publish only the minimal redacted excerpt needed for diagnosis.
+
+
+### 2026-12-25 — P01 — First Windows Boot Log review
+- Why this test was chosen: collect driver-load evidence after enabling Windows Boot Log, as planned in P01.
+- Exact source: user supplied the contents of `C:\Windows\ntbtlog.txt`; log timestamp shown as 2026-12-25 21:12:46.500.
+- Conditions: the user has not yet confirmed whether this file corresponds to the failed cold-start attempt or the later successful recovery/Continue-to-Windows boot. This distinction remains unresolved.
+- Observed loaded storage stack: `stornvme.sys`, `storport.sys`, `disk.sys`, `CLASSPNP.SYS`, `Ntfs.sys`; this shows these drivers were loaded in the logged boot, but does not exclude intermittent storage/controller/firmware issues.
+- Observed graphics drivers: `dxgkrnl.sys` appears as BOOTLOG_LOADED and also several times as BOOTLOG_NOT_LOADED; NVIDIA `nvlddmkm.sys` and AMD `amdkmdag.sys` are BOOTLOG_LOADED.
+- Other BOOTLOG_NOT_LOADED entries include `CAD.sys`, `amdfendr.sys`, `WdFilter.sys`, and several `NDProxy.sys` entries. These lines alone are not proof of a fault; do not identify a culprit from them without corroborating evidence.
+- Interpretation: no specific failed driver or root cause identified from this log. The repeated `dxgkrnl.sys` not-loaded entries must not be treated as proof of a graphics-driver failure.
+- What it does not prove: this single log does not show what happened during the failed boot unless it was captured from that exact attempt; it does not rule out intermittent hardware, firmware, driver, or power-state issues.
+- Next action: ask whether the timestamped log came from the failed first cold boot or from the successful boot after Automatic Repair. Then collect a second log only if needed, ensuring its boot condition is clearly recorded; correlate exact failed and successful boot timestamps with System event logs.
+- Evidence: text excerpt supplied in chat on 2026-12-25; raw file not committed.
