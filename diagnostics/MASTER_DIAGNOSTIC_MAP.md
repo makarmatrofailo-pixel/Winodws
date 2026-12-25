@@ -504,3 +504,17 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What this does not prove: no confirmed cause among hypervisor, third-party antivirus, graphics, storage, RAM, CPU, BIOS, or any individual driver. Do not recommend hardware replacement or security/BCD/BIOS changes from this log.
 - Next action: mark the planned contextual boot-log collection as reviewed; do not repeat ntbtlog analysis on these same entries. Keep the 21:40 AutoFailover recovery episode separate from the 22:15:19 hypervisor bugcheck. Before selecting another test, establish whether the 22:15 reboot was user-initiated or automatic if that detail is still recoverable; otherwise choose a new targeted evidence source rather than repeating completed checks.
 - Evidence: full user-pasted `ntbtlog.txt` excerpt in chat on 2026-12-25; raw log not committed to the public repository.
+
+### 2026-12-25 — P27 — MSI uninstall timestamp for Oracle VirtualBox
+- Why this was checked: establish the exact time VirtualBox was removed, because its drivers appeared in the 21:12:46 and 21:39:50 boot-log sessions but were absent from the 22:15:09 session.
+- Exact command: `Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='MsiInstaller'; StartTime=[datetime]'2026-12-25 20:30:00'; EndTime=[datetime]'2026-12-25 23:30:00'} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Format-List TimeCreated,Id,LevelDisplayName,Message`.
+- Conditions: read-only Application log query for 2026-12-25 20:30–23:30 local; user supplied four matching MSI Installer events.
+- Exact results:
+  - 22:12:37, Event ID 1040: Windows Installer transaction started; transaction ID {D726D65F-25B7-436D-85D5-41310BA0E8EA}; client process ID 13912.
+  - 22:12:53, Event ID 11724: `Product: Oracle VirtualBox 7.2.22 -- Removal completed successfully.`
+  - 22:12:53, Event ID 1034: Windows Installer removed product Oracle VirtualBox 7.2.22; removal state 0.
+  - 22:12:53, Event ID 1042: Windows Installer transaction completed; same transaction ID and client process ID.
+- Interpretation: VirtualBox 7.2.22 uninstall completed successfully at 22:12:53 local. This is after the 21:39:50 boot-log session and before the 22:15:09 boot-log/OS-start session. The absence of the listed VirtualBox drivers in the 22:15:09 boot-log sequence is chronologically consistent with uninstall having completed about 2 minutes 16 seconds earlier.
+- What it does not prove: uninstall timing does not establish that VirtualBox caused the earlier cold-start failure or the 22:15:19 HYPERVISOR_ERROR. The 22:15:19 crash occurred after uninstall, but this alone does not prove the uninstall caused it or that every driver/service remnant was removed. The earlier VBoxNetLwf Event ID 12 errors remain real but causality is unproven.
+- Next action: no further VirtualBox removal-time query is needed. Keep the uninstall as a confirmed timeline fact, not a root-cause finding. Continue with a new, non-duplicative evidence source only if it can distinguish the failed cold-start path from the later recovery boot; do not repeat ntbtlog, SMART, CHKDSK, SFC, RAM, BCD, DeviceGuard, or Hyper-V checks.
+- Evidence: user-supplied Application/MsiInstaller events on 2026-12-25; no raw EVTX committed.
