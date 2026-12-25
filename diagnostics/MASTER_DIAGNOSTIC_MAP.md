@@ -389,3 +389,18 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: no evidence here establishes a defective CPU, RAM, SSD, BIOS, specific driver, antivirus conflict, or a mitigation bug. The event IDs and scheduler type alone are not diagnostic of a fault.
 - Next action: do not change VBS, Hyper-V, BCD, Secure Boot, TPM, or BIOS settings based on these informational events. Reassess remaining evidence and select a distinct, non-repeated read-only diagnostic step; do not repeat already completed SMART, CHKDSK, SFC, memory, BCD, DeviceGuard, or minifilter checks.
 - Evidence: exact event output supplied by the user in chat on 2026-12-25; no raw log file committed.
+
+
+### 2026-12-25 — P18 — Hyper-V-Hypervisor provider log links
+- Why this test was chosen: after P17 confirmed hypervisor initialization immediately before the HYPERVISOR_ERROR bugcheck, identify whether the provider exposes dedicated diagnostic channels beyond the already queried System log.
+- Exact command: `(Get-WinEvent -ListProvider Microsoft-Windows-Hyper-V-Hypervisor).LogLinks | Select-Object LogName, IsEnabled | Format-Table -AutoSize`
+- Exact result supplied by user:
+  - System
+  - Microsoft-Windows-Hyper-V-Hypervisor-Admin
+  - Microsoft-Windows-Hyper-V-Hypervisor-Operational
+  - Microsoft-Windows-Hyper-V-Hypervisor-Analytic
+  - The displayed IsEnabled column was blank for all rows; this output alone does not establish whether the dedicated channels are enabled, because the property may not be populated on the returned LogLink objects.
+- Interpretation: the provider advertises Admin, Operational, and Analytic channels in addition to System. This identifies possible additional event sources but provides no evidence of an error or root cause yet.
+- What it does not prove: channel registration does not prove events exist, channels are enabled, or any logged event caused the crash.
+- Next action: inspect the Admin channel first for events in the narrow window around the crash (2026-12-25 22:05–22:16 local). If it has no relevant records, inspect Operational next. Do not enable Analytic logging or change hypervisor/security configuration as part of this read-only pass.
+- Evidence: PowerShell table pasted by user in chat on 2026-12-25.
