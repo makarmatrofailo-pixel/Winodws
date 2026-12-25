@@ -281,3 +281,37 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
   `Get-CimInstance -ClassName Win32_DeviceGuard | Format-List VirtualizationBasedSecurityStatus,SecurityServicesConfigured,SecurityServicesRunning`
 - Status: assistant requested the command after the Credential Guard query returned no output; user has not yet supplied its result.
 - Do not mark this check complete until the exact output is received.
+
+
+### 2026-12-25 — P12 — Windows Endpoint Security Platform driver (wesp) investigation
+- Why: SCM repeatedly logged Event ID 7026 naming wesp; determine whether the file is third-party, corrupt, blocked by Code Integrity, or missing a dependency.
+- File: C:\Windows\System32\drivers\wesp.sys; length 4,819,784 bytes; CreationTime and LastWriteTime 2026-12-09 12:31:45.
+- VersionInfo: CompanyName Microsoft Corporation; FileDescription Windows Endpoint Security Platform Driver; ProductName Windows Endpoint Security Platform; FileVersion 0.1.0.163385769.
+- Authenticode: Valid; signer CN=Microsoft Windows, O=Microsoft Corporation; certificate validity shown 2026-08-06 through 2027-08-05.
+- A WinSxS copy was found under component directory amd64_windows-endpoint-security-platform-drivers_31bf3856ad364e35_10.0.26100.10068_none_a816aed19f194130. System32 and WinSxS SHA-256 both: C47B65541927A16EDD7AE58AF13C6A92674AE36A6A55BB9E1162961900C0E674. The copies are byte-identical.
+- sc.exe qc wesp: FILE_SYSTEM_DRIVER; BOOT_START; ERROR_CONTROL NORMAL; binary path \SystemRoot\system32\drivers\wesp.sys; load-order group FSFilter Anti-Virus; dependency FltMgr.
+- Registry HKLM:\SYSTEM\CurrentControlSet\Services\wesp: DependOnService={FltMgr}; Group=FSFilter Anti-Virus; ImagePath=system32\drivers\wesp.sys; Start=0; Type=2; ErrorControl=1.
+- Win32_SystemDriver query: State Stopped; StartMode Boot; Status OK.
+- sc.exe query FltMgr: RUNNING; WIN32_EXIT_CODE 0.
+- fltmc filters: wesp absent from active list; WdFilter present (6 instances, altitude 328010); mbamchameleon present (5 instances, altitude 400900). This proves only that wesp was not listed as an active minifilter at query time; it does not prove a Malwarebytes conflict.
+- SCM Event 7026, Level Information, text “Не вдалося завантажити драйвери завантаження або запуску системи: wesp” appeared 15 times in the supplied five-day query, from 2026-12-21 08:52:45 through 2026-12-25 22:15:42. No underlying NTSTATUS / Win32 error code was included.
+- Code Integrity Operational query for the last five days returned no events mentioning wesp. SetupAPI dev log search returned no match. DISM /Get-Drivers /All filtered for “wesp endpoint security” returned no matching wesp package (other unrelated security rows appeared). Get-WindowsOptionalFeature filtered for Endpoint/SecurityPlatform returned no rows. These empty searches do not establish corruption or absence; wesp may be an inbox Windows component rather than a standalone optional feature/third-party INF.
+- Timing: 2026-12-25 22:15:42 SCM 7026 occurred after the 22:15:19 WER record for HYPERVISOR_ERROR, so that particular event cannot explain the preceding crash. Earlier 7026 events predate it, but causation remains unproven.
+- Interpretation: Microsoft-signed Windows Endpoint Security Platform component, byte-identical to WinSxS copy; dependency FltMgr is running; wesp is not active in fltmc; repeated load-failure messages exist, but the underlying reason is unknown. No evidence proves wesp caused the boot restart, HYPERVISOR_ERROR, or a Malwarebytes conflict.
+- What this does not prove: valid signature/hash does not prove successful runtime loading; absence of a Code Integrity message does not rule out every load failure; lack of an INF match does not establish corruption.
+- Next action: do not disable, delete, replace, or change Start for wesp. Stop broad searches for its INF/component. Only revisit if a source exposes a specific load status or new evidence links it to a failed boot.
+- Evidence: PowerShell outputs supplied in chat on 2026-12-25; raw logs/dumps not committed.
+
+### 2026-12-25 — P13 — Current BCD Windows loader entry
+- Command: bcdedit /enum "{current}". An unquoted invocation first failed with “Invalid command line switch: /encodedCommand”; quoted identifier returned the entry.
+- Output: identifier {current}; device/osdevice partition=C:; path \WINDOWS\system32\winload.efi; description Windows 11; locale uk-UA; recoveryenabled Yes; isolatedcontext Yes; allowedinmemorysettings 0x15000075; nx OptIn; bootmenupolicy Standard; bootlog Yes.
+- hypervisorlaunchtype and vsmlaunchtype were not present in this loader entry. Their absence is not equivalent to Disabled; the P07 dump independently confirmed the hypervisor active.
+- No settings changed. isolatedcontext Yes is an observed BCD value, not proof that VBS or Credential Guard caused the crash.
+- Evidence: exact bcdedit output supplied in chat on 2026-12-25.
+
+### 2026-12-25 — Status reconciliation / workflow correction
+- P09 minifilter inventory is completed; user supplied fltmc filters output, summarized in P12. This supersedes the earlier pending label in P09.
+- P11 Win32_DeviceGuard query was completed in the earlier session: CodeIntegrityPolicyEnforcementStatus=2; SecurityFeaturesEnabled={0}; SecurityServicesConfigured={0}; SecurityServicesRunning={0}; VirtualizationBasedSecurityStatus=2; VirtualMachineIsolation=False. This supersedes the earlier pending label in P11.
+- P01 and P02 were completed to the extent documented in their dated entries; neither log directly captured the failed boot phase or identified a culprit.
+- Workflow rule: reread this full master map and relevant Graphify recall before proposing any new test. Do not ask the user to repeat completed checks. Append new tests with exact output, limitations, and causality caveats. One command per turn, preferably read-only.
+- Current root cause remains unconfirmed.
