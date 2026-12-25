@@ -325,3 +325,24 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: persistence alone does not identify software, firmware, power, or hardware cause.
 - Next action: obtain the approximate timestamp of the latest failed cold start, then collect System event records around that failed attempt and the subsequent successful recovery boot. Do not repeat completed SSD, RAM, SFC, Boot Log, or wesp integrity checks.
 - Evidence: user confirmation in chat on 2026-12-25.
+
+
+### 2026-12-25 — P14 — System event correlation: bugcheck 0x00020001
+- Why: user did not remember the exact failed-boot time; query collected System events from the previous 24 hours.
+- Exact command: `Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date).AddHours(-24)} -ErrorAction SilentlyContinue | Where-Object {$_.Id -in 12,13,41,1001,6005,6006,6008,7026} | Select-Object TimeCreated,Id,ProviderName,LevelDisplayName,Message | Format-List`.
+- Observed sequence on 2026-12-25:
+  - 22:14:20 EventLog 6006: event log service stopped.
+  - 22:14:27 Kernel-General 13: OS shutdown initiated.
+  - 22:15:09 Kernel-General 12: OS started (system time 20:15:09Z).
+  - 22:15:19 WER-SystemErrorReporting Event 1001, Level Error: computer rebooted after a bugcheck; stop code 0x00020001; parameters 0x11, 0x3a0570, 0x1005, 0xffffe70000805aa0; dump saved as C:\\WINDOWS\\Minidump\\122526-10343-01.dmp; report ID c3d86d76-9756-4ddb-b119-7be9f0063cd8.
+  - 22:15:20 EventLog 6005: event log service started.
+  - 22:15:42 SCM 7026, Information: failed to load boot-start/system-start driver wesp. This timestamp is AFTER the 22:15:19 bugcheck record; it cannot explain that already-recorded crash.
+- Other observations in the same query:
+  - VBoxNetLwf Event ID 12 errors occurred at several earlier times (including 21:04–22:07); they are not temporally tied to the 22:15:19 bugcheck by this excerpt. Historical entries do not prove the driver was active at the crash.
+  - wesp 7026 events also appeared at 20:20, 21:13, 21:40; repeated load-failure information remains a separate observation with no underlying status code.
+  - UserModePowerService Event 12 from AMD `atieclxx.exe` only says the power policy scheme was reset to the same GUID; no fault is indicated by this message.
+  - MemoryDiagnostics-Schedule Event 1001 at 19:59:35 says a memory diagnostic was scheduled; it is not a test result and does not supersede the earlier completed memory test.
+- Interpretation: this excerpt confirms a Windows bugcheck, not merely an unexplained power interruption. The stop code 0x00020001 is associated with HYPERVISOR_ERROR; exact parameter interpretation and responsible component must be taken from WinDbg analysis of the named dump, not guessed from Event Viewer alone.
+- What it does not prove: the bugcheck does not by itself prove a defective CPU, RAM, SSD, VBS configuration, VirtualBox, or any particular driver. Event 7026 for wesp occurs after this crash record. Earlier VBoxNetLwf errors alone do not establish causation.
+- Next action: analyze the exact minidump locally with WinDbg (do not upload the raw dump to the public repository). Capture the Bugcheck Analysis output including bugcheck name, arguments, failure bucket, module/image, stack, and any hypervisor-specific fields. Keep personal paths/usernames redacted before sharing.
+- Evidence: full System event output supplied in chat on 2026-12-25; raw dump remains local at C:\\WINDOWS\\Minidump\\122526-10343-01.dmp.
