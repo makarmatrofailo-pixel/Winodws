@@ -404,3 +404,17 @@ When uncertain, keep the raw artifact local and publish only the minimal redacte
 - What it does not prove: channel registration does not prove events exist, channels are enabled, or any logged event caused the crash.
 - Next action: inspect the Admin channel first for events in the narrow window around the crash (2026-12-25 22:05–22:16 local). If it has no relevant records, inspect Operational next. Do not enable Analytic logging or change hypervisor/security configuration as part of this read-only pass.
 - Evidence: PowerShell table pasted by user in chat on 2026-12-25.
+
+
+### 2026-12-25 — P19 — Hyper-V-Hypervisor Admin channel around HYPERVISOR_ERROR
+- Why this test was chosen: inspect the provider's dedicated Admin channel after P18 identified it as a registered channel.
+- Exact command: `Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Hyper-V-Hypervisor-Admin'; StartTime=[datetime]'2026-12-25 22:05:00'; EndTime=[datetime]'2026-12-25 22:16:00'} -ErrorAction SilentlyContinue | Select-Object TimeCreated,Id,LevelDisplayName,Message | Format-List`
+- Conditions: local event window 2026-12-25 22:05–22:16, same boot window as the 22:15:19 HYPERVISOR_ERROR bugcheck.
+- Exact result supplied by user:
+  - 22:15:12, Event ID 155, Information: Host processor features mask; Host xsave features mask 0x50381F; host cache line flush size 64 bytes.
+  - 22:15:09, Event ID 156, Information: Hypervisor initial page allocation NUMA policy: Proportional NUMA distribution.
+  - 22:15:09, Event ID 39, Information: Hypervisor Load Options - IGNOREMEMPART=1.
+- Interpretation: all three are informational configuration/capability messages. They show processor feature reporting, a NUMA page-allocation policy, and a hypervisor load option. No explicit error or failure is reported in this excerpt. The value IGNOREMEMPART=1 must not be interpreted as proof of defective RAM or a memory allocation failure without authoritative event documentation and corroborating evidence.
+- What it does not prove: these events do not identify the trigger for HYPERVISOR_ERROR, and do not establish a RAM, CPU, firmware, or driver fault.
+- Next action: inspect the registered Hyper-V-Hypervisor-Operational channel in the same narrow time window, read-only. Do not enable Analytic logging or alter hypervisor/security settings.
+- Evidence: exact Admin-channel event output pasted by user in chat on 2026-12-25.
